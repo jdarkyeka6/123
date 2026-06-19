@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>VoxelForge Mobile</title>
+<style>
+  :root{
+    --bg:#061018;
+    --panel:rgba(11,15,22,.78);
+    --panel2:rgba(18,24,34,.92);
+    --edge:rgba(255,255,255,.18);
+    --txt:#eef6ff;
+    --muted:#9aa8b8;
+    --accent:#5eead4;
+    --accent2:#facc15;
+    --bad:#fb7185;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{
+    margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--txt);
+    font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+    touch-action:none;user-select:none;-webkit-user-select:none;
+  }
+  canvas{display:block;width:100vw;height:100vh;background:#80c6ff}
+  #game{position:fixed;inset:0;z-index:0}
+  #overlay{
+    position:fixed;inset:0;z-index:50;display:grid;place-items:center;
+    background:radial-gradient(circle at 50% 20%,rgba(21,34,52,.65),rgba(2,6,12,.96));
+    padding:24px;
+  }
+  #card{
+    width:min(520px,94vw);border:1px solid rgba(94,234,212,.65);border-radius:24px;
+    background:rgba(15,23,42,.9);box-shadow:0 20px 80px #000a;padding:24px;text-align:center;
+  }
+  #card h1{margin:0;font-size:42px;letter-spacing:-1px}
+  #card p{color:#bdc8d6;line-height:1.45;font-size:15px;margin:10px 0 18px}
+  #startBtn{
+    width:100%;border:0;border-radius:18px;padding:17px 18px;font-size:20px;font-weight:900;
+    color:#04201d;background:linear-gradient(180deg,#7fffe9,#32d6c5);box-shadow:0 10px 28px rgba(94,234,212,.25);
+  }
+  #miniBtns{display:flex;gap:10px;margin-top:12px}
+  #miniBtns button{
+    flex:1;border:1px solid var(--edge);border-radius:13px;padding:11px;color:var(--txt);
+    background:rgba(255,255,255,.08);font-weight:700;
+  }
+  #hud{
+    position:fixed;left:max(10px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));
+    z-index:8;background:var(--panel);border:1px solid var(--edge);border-radius:14px;
+    padding:8px 10px;font:12px ui-monospace,SFMono-Regular,Consolas,monospace;line-height:1.45;
+    backdrop-filter:blur(10px);pointer-events:none;
+  }
+  #cross{
+    position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:7;
+    width:22px;height:22px;pointer-events:none;opacity:.88;mix-blend-mode:difference;
+  }
+  #cross:before,#cross:after{content:"";position:absolute;background:#fff;border-radius:2px}
+  #cross:before{left:10px;top:0;width:2px;height:22px}
+  #cross:after{top:10px;left:0;height:2px;width:22px}
+  #hotbar{
+    position:fixed;left:50%;bottom:max(8px,env(safe-area-inset-bottom));transform:translateX(-50%);
+    z-index:10;display:flex;gap:6px;padding:6px;border:1px solid var(--edge);border-radius:18px;background:var(--panel);backdrop-filter:blur(12px);
+  }
+  .slot{
+    width:42px;height:42px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.08);
+    display:grid;place-items:center;position:relative;box-shadow:inset 0 1px 0 rgba(255,255,255,.08);
+  }
+  .slot.active{outline:3px solid #fff;transform:translateY(-4px);background:rgba(94,234,212,.16)}
+  .slot i{width:26px;height:26px;border-radius:5px;box-shadow:inset 0 2px rgba(255,255,255,.22),inset 0 -3px rgba(0,0,0,.2)}
+  .slot b{position:absolute;right:4px;bottom:2px;font-size:10px;color:#fff;text-shadow:0 1px 2px #000}
+  #leftPad,#lookPad{
+    position:fixed;z-index:5;bottom:86px;width:42vw;height:58vh;max-width:360px;
+  }
+  #leftPad{left:0}
+  #lookPad{right:0}
+  #stickBase{
+    position:fixed;left:28px;bottom:104px;z-index:12;width:112px;height:112px;border-radius:999px;
+    border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);backdrop-filter:blur(6px);
+  }
+  #stickKnob{
+    position:absolute;left:50%;top:50%;width:52px;height:52px;border-radius:999px;transform:translate(-50%,-50%);
+    background:rgba(94,234,212,.42);border:1px solid rgba(255,255,255,.32);
+  }
+  #actions{
+    position:fixed;right:max(10px,env(safe-area-inset-right));bottom:96px;z-index:12;
+    display:grid;grid-template-columns:64px 64px;grid-auto-rows:58px;gap:10px;
+  }
+  .act{
+    border:1px solid var(--edge);border-radius:18px;background:rgba(15,23,42,.74);color:#fff;font-weight:900;font-size:13px;
+    backdrop-filter:blur(8px);box-shadow:0 8px 20px #0005;
+  }
+  .act.big{grid-row:span 2;height:126px;background:rgba(94,234,212,.18);font-size:15px}
+  #topBtns{
+    position:fixed;right:max(10px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));z-index:12;
+    display:flex;gap:8px;
+  }
+  .topbtn{
+    border:1px solid var(--edge);border-radius:13px;background:var(--panel);color:#fff;padding:9px 11px;font-weight:800;backdrop-filter:blur(10px);
+  }
+  #inv{
+    position:fixed;inset:0;z-index:40;display:none;align-items:flex-end;background:rgba(0,0,0,.42);
+  }
+  #inv.show{display:flex}
+  #sheet{
+    width:100%;max-height:72vh;overflow:auto;background:rgba(15,23,42,.98);border-top:1px solid var(--edge);
+    border-radius:24px 24px 0 0;padding:18px 14px max(22px,env(safe-area-inset-bottom));
+  }
+  #sheet h2{margin:0 0 10px}
+  #blocks{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+  .blockBtn{border:1px solid var(--edge);border-radius:15px;background:rgba(255,255,255,.06);padding:10px 4px;color:#fff;font-size:11px;text-align:center}
+  .cubeIcon{width:38px;height:38px;border-radius:7px;margin:0 auto 5px;box-shadow:inset 0 2px rgba(255,255,255,.2),inset 0 -4px rgba(0,0,0,.2)}
+  #toast{
+    position:fixed;left:50%;bottom:162px;transform:translateX(-50%);z-index:60;background:rgba(15,23,42,.95);
+    border:1px solid var(--edge);border-radius:999px;padding:10px 14px;font-weight:800;opacity:0;transition:.2s;pointer-events:none;
+  }
+  #toast.show{opacity:1}
+  #debug{
+    position:fixed;left:10px;bottom:154px;z-index:20;display:none;max-width:92vw;
+    background:#111827;color:#e5e7eb;border:1px solid #fb7185;border-radius:12px;padding:10px;font:11px ui-monospace,Consolas,monospace;white-space:pre-wrap;
+  }
+  @media (max-width:420px){
+    #card h1{font-size:34px}.slot{width:38px;height:38px}.slot i{width:24px;height:24px}
+    #actions{grid-template-columns:58px 58px;grid-auto-rows:54px}.act.big{height:118px}
+    #stickBase{width:104px;height:104px}
+  }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="cross"></div>
+<div id="hud">VoxelForge Mobile<br>tap Start</div>
+<div id="topBtns">
+  <button class="topbtn" id="saveBtn">Save</button>
+  <button class="topbtn" id="invBtn">Blocks</button>
+</div>
+<div id="leftPad"></div>
+<div id="lookPad"></div>
+<div id="stickBase"><div id="stickKnob"></div></div>
+<div id="actions">
+  <button class="act big" id="breakBtn">BREAK</button>
+  <button class="act" id="placeBtn">PLACE</button>
+  <button class="act" id="jumpBtn">JUMP</button>
+  <button class="act" id="flyBtn">FLY</button>
+</div>
+<div id="hotbar"></div>
+<div id="toast"></div>
+<div id="debug"></div>
+
+<div id="inv">
+  <div id="sheet">
+    <h2>Blocks</h2>
+    <div id="blocks"></div>
+  </div>
+</div>
+
+<div id="overlay">
+  <div id="card">
+    <h1>VoxelForge</h1>
+    <p>Mobile build. No pointer lock. Use the left joystick, drag the right side to look, and use Break/Place buttons.</p>
+    <button id="startBtn">START MOBILE WORLD</button>
+    <div id="miniBtns">
+      <button id="newBtn">New</button>
+      <button id="loadBtn">Load Save</button>
+    </div>
+    <p style="font-size:12px;margin-bottom:0;color:#8291a4">Open externally in Safari/Chrome. ChatGPT preview blocks JavaScript.</p>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d", { alpha:false });
+const overlay = document.getElementById("overlay");
+const hud = document.getElementById("hud");
+const toastEl = document.getElementById("toast");
+const debugEl = document.getElementById("debug");
+
+window.onerror = function(msg, src, line, col, err){
+  debugEl.style.display = "block";
+  debugEl.textContent = "ERROR: " + msg + "\nline " + line + ":" + col + "\n" + (err && err.stack ? err.stack : "");
+};
+
+let DPR = Math.min(devicePixelRatio || 1, 2);
+function resize(){
+  DPR = Math.min(devicePixelRatio || 1, 2);
+  canvas.width = Math.floor(innerWidth * DPR);
+  canvas.height = Math.floor(innerHeight * DPR);
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+}
+addEventListener("resize", resize, {passive:true});
+resize();
+
+const BLOCKS = [
+  {id:1,name:"grass", color:"#4caf50", top:"#65c95f"},
+  {id:2,name:"dirt", color:"#8b5a2b", top:"#9a6736"},
+  {id:3,name:"stone", color:"#8b9098", top:"#a4a9b0"},
+  {id:4,name:"wood", color:"#7b4a24", top:"#b8793d"},
+  {id:5,name:"planks", color:"#c89552", top:"#ddb36c"},
+  {id:6,name:"sand", color:"#e2d18a", top:"#f0e3a3"},
+  {id:7,name:"glass", color:"rgba(166,220,255,.52)", top:"rgba(218,245,255,.72)"},
+  {id:8,name:"brick", color:"#a84a3d", top:"#c26455"},
+  {id:9,name:"leaves", color:"#2f8a3a", top:"#45a948"},
+  {id:10,name:"water", color:"rgba(38,119,214,.62)", top:"rgba(74,165,255,.72)"}
+];
+const BID = Object.fromEntries(BLOCKS.map(b=>[b.name,b.id]));
+const B = Object.fromEntries(BLOCKS.map(b=>[b.id,b]));
+
+const WORLD = 64, H = 22;
+let grid = new Map();
+let started = false;
+let fly = true;
+let selected = 1;
+let hotbar = [1,2,3,4,5,6,7,8,10];
+let player = {x:0,y:13,z:0,yaw:0,pitch:-0.22,vy:0,onGround:false};
+let input = {mx:0,my:0,jump:false,breaking:false};
+let last = performance.now(), fps=0, frames=0, fpst=0;
+
+function key(x,y,z){ return x+","+y+","+z; }
+function get(x,y,z){ return grid.get(key(x|0,y|0,z|0)) || 0; }
+function set(x,y,z,id){
+  x|=0;y|=0;z|=0;
+  if(y<0 || y>H || Math.abs(x)>WORLD || Math.abs(z)>WORLD) return;
+  const k = key(x,y,z);
+  if(id) grid.set(k,id); else grid.delete(k);
+}
+function noise(x,z){
+  const n = Math.sin(x*12.9898 + z*78.233) * 43758.5453;
+  return n - Math.floor(n);
+}
+function smooth(x,z){
+  const x0=Math.floor(x), z0=Math.floor(z), fx=x-x0, fz=z-z0;
+  const a=noise(x0,z0), b=noise(x0+1,z0), c=noise(x0,z0+1), d=noise(x0+1,z0+1);
+  const sx=fx*fx*(3-2*fx), sz=fz*fz*(3-2*fz);
+  return (a*(1-sx)+b*sx)*(1-sz)+(c*(1-sx)+d*sx)*sz;
+}
+function heightAt(x,z){
+  return 6 + Math.floor(smooth(x*.08,z*.08)*7 + smooth(x*.19+50,z*.19-10)*3);
+}
+function makeWorld(){
+  grid.clear();
+  for(let x=-WORLD;x<=WORLD;x++){
+    for(let z=-WORLD;z<=WORLD;z++){
+      const h = heightAt(x,z);
+      for(let y=0;y<=h;y++){
+        let id = y===h ? (h<7 ? 6 : 1) : (y>h-3 ? 2 : 3);
+        set(x,y,z,id);
+      }
+      if(h<6) for(let y=h+1;y<=6;y++) set(x,y,z,10);
+      if(noise(x*3+77,z*3-24)>.985 && h>7){
+        for(let y=1;y<5;y++) set(x,h+y,z,4);
+        for(let dx=-2;dx<=2;dx++) for(let dz=-2;dz<=2;dz++) for(let dy=3;dy<=5;dy++){
+          if(Math.abs(dx)+Math.abs(dz)+Math.abs(dy-4)<5 && !get(x+dx,h+dy,z+dz)) set(x+dx,h+dy,z+dz,9);
+        }
+      }
+    }
+  }
+  spawn();
+}
+function spawn(){
+  const h=heightAt(0,0);
+  player.x=.5; player.y=h+2; player.z=.5; player.vy=0; player.yaw=0; player.pitch=-.2;
+}
+function solid(id){ return id && id!==10 && id!==7; }
+function playerCollides(nx,ny,nz){
+  const r=.28;
+  for(let x=Math.floor(nx-r);x<=Math.floor(nx+r);x++){
+    for(let y=Math.floor(ny);y<=Math.floor(ny+1.65);y++){
+      for(let z=Math.floor(nz-r);z<=Math.floor(nz+r);z++){
+        if(solid(get(x,y,z))) return true;
+      }
+    }
+  }
+  return false;
+}
+function move(dx,dy,dz){
+  if(!playerCollides(player.x+dx,player.y,player.z)) player.x+=dx;
+  if(!playerCollides(player.x,player.y+dy,player.z)) { player.y+=dy; player.onGround=false; }
+  else { if(dy<0) player.onGround=true; player.vy=0; }
+  if(!playerCollides(player.x,player.y,player.z+dz)) player.z+=dz;
+}
+
+function raycast(maxD=7){
+  const ox=player.x, oy=player.y+1.45, oz=player.z;
+  const cp=Math.cos(player.pitch), sp=Math.sin(player.pitch);
+  const dx=Math.sin(player.yaw)*cp, dy=sp, dz=Math.cos(player.yaw)*cp;
+  let lastAir = null;
+  for(let t=0;t<maxD;t+=.08){
+    const x=Math.floor(ox+dx*t), y=Math.floor(oy+dy*t), z=Math.floor(oz+dz*t);
+    const id=get(x,y,z);
+    if(id) return {x,y,z,id,place:lastAir};
+    lastAir = {x,y,z};
+  }
+  return null;
+}
+
+function shadeColor(hex, amt){
+  if(hex.startsWith("rgba")) return hex;
+  let c = hex.slice(1);
+  let n = parseInt(c,16);
+  let r = Math.max(0,Math.min(255,((n>>16)&255)+amt));
+  let g = Math.max(0,Math.min(255,((n>>8)&255)+amt));
+  let b = Math.max(0,Math.min(255,(n&255)+amt));
+  return `rgb(${r},${g},${b})`;
+}
+
+function project(x,y,z){
+  const dx=x-player.x, dy=y-(player.y+1.25), dz=z-player.z;
+  const sy=Math.sin(-player.yaw), cy=Math.cos(-player.yaw);
+  let rx = dx*cy - dz*sy;
+  let rz = dx*sy + dz*cy;
+  const cp=Math.cos(-player.pitch), sp=Math.sin(-player.pitch);
+  let ry = dy*cp - rz*sp;
+  rz = dy*sp + rz*cp;
+  if(rz < .15) return null;
+  const f = Math.min(innerWidth,innerHeight)*.9;
+  return {x:innerWidth/2 + rx/rz*f, y:innerHeight/2 - ry/rz*f, z:rz, s:f/rz};
+}
+
+function face(points, fill, stroke){
+  ctx.beginPath();
+  ctx.moveTo(points[0].x,points[0].y);
+  for(let i=1;i<points.length;i++) ctx.lineTo(points[i].x,points[i].y);
+  ctx.closePath();
+  ctx.fillStyle=fill; ctx.fill();
+  if(stroke){ ctx.strokeStyle=stroke; ctx.lineWidth=1; ctx.stroke(); }
+}
+
+function drawBlock(x,y,z,id,highlight){
+  const b=B[id];
+  const p000=project(x,y,z), p100=project(x+1,y,z), p010=project(x,y+1,z), p110=project(x+1,y+1,z);
+  const p001=project(x,y,z+1), p101=project(x+1,y,z+1), p011=project(x,y+1,z+1), p111=project(x+1,y+1,z+1);
+  if(!p000||!p100||!p010||!p110||!p001||!p101||!p011||!p111) return;
+  const edge = highlight ? "#ffffff" : "rgba(0,0,0,.2)";
+  // draw visible-ish faces
+  face([p010,p110,p111,p011], b.top, edge);
+  face([p000,p010,p011,p001], shadeColor(b.color,-25), edge);
+  face([p100,p101,p111,p110], shadeColor(b.color,-45), edge);
+  face([p001,p011,p111,p101], b.color, edge);
+}
+
+function render(){
+  const w=innerWidth,h=innerHeight;
+  ctx.clearRect(0,0,w,h);
+  const sky=ctx.createLinearGradient(0,0,0,h);
+  sky.addColorStop(0,"#84c7ff"); sky.addColorStop(.58,"#bfe8ff"); sky.addColorStop(1,"#3e6b3e");
+  ctx.fillStyle=sky; ctx.fillRect(0,0,w,h);
+
+  const target = raycast();
+  const blocks=[];
+  const px=Math.floor(player.x), py=Math.floor(player.y), pz=Math.floor(player.z);
+  const R=14;
+  for(let x=px-R;x<=px+R;x++){
+    for(let y=Math.max(0,py-8);y<=Math.min(H,py+8);y++){
+      for(let z=pz-R;z<=pz+R;z++){
+        const id=get(x,y,z);
+        if(!id) continue;
+        // only draw blocks with at least one exposed neighbor
+        if(solid(get(x+1,y,z))&&solid(get(x-1,y,z))&&solid(get(x,y+1,z))&&solid(get(x,y-1,z))&&solid(get(x,y,z+1))&&solid(get(x,y,z-1))) continue;
+        const d=(x+.5-player.x)**2+(y+.5-player.y)**2+(z+.5-player.z)**2;
+        blocks.push({x,y,z,id,d});
+      }
+    }
+  }
+  blocks.sort((a,b)=>b.d-a.d);
+  for(const bl of blocks){
+    const hi = target && target.x===bl.x && target.y===bl.y && target.z===bl.z;
+    drawBlock(bl.x,bl.y,bl.z,bl.id,hi);
+  }
+
+  hud.innerHTML = `VoxelForge Mobile<br>x ${player.x.toFixed(1)} y ${player.y.toFixed(1)} z ${player.z.toFixed(1)}<br>${fly?"FLY":"WALK"} · FPS ${fps}<br>Block: ${B[selected].name}`;
+}
+
+function tick(){
+  const now=performance.now();
+  const dt=Math.min(.05,(now-last)/1000); last=now;
+  if(started){
+    const spd = fly ? 7 : 4.4;
+    const forward = input.my * spd * dt;
+    const strafe = input.mx * spd * dt;
+    const sy=Math.sin(player.yaw), cy=Math.cos(player.yaw);
+    const dx = sy*forward + Math.sin(player.yaw-Math.PI/2)*strafe;
+    const dz = cy
